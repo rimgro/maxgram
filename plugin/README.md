@@ -40,6 +40,11 @@ Copy the archive to the phone and install it in exteraGram
 Standalone is selected when a token and device ID are present. Without them the
 plugin falls back to daemon mode, so an existing daemon setup keeps working.
 
+If the host's plugin settings screen is missing or empty, use the Android
+fallback: the drawer has a **MAX settings** item, and the MAX chat list has a
+**Settings** button. Both open dialogs for token, Device ID, mode, connection
+test, and session restart.
+
 ## AyuGram (Android)
 
 Use the **full** AyuGram build — the **lite** build has no plugin support.

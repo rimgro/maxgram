@@ -16,7 +16,7 @@ __id__ = "maxgram"
 __name__ = "MAXgram"
 __description__ = "MAX messenger chats with a MAX badge, embedded engine or maxgramd daemon."
 __author__ = "rimgro"
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 __icon__ = "exteraPlugins/1"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.5.3"
@@ -54,6 +54,16 @@ class MaxgramPlugin(BasePlugin):
                 icon="msg_list",
                 on_click=self._on_max_menu,
                 priority=5,
+            )
+        )
+        self._settings_item_id = self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.DRAWER_MENU,
+                text="MAX settings",
+                subtext="Token, Device ID, mode",
+                icon="msg_settings",
+                on_click=self._on_settings_menu,
+                priority=4,
             )
         )
         if self._enabled() and self._effective_mode() == MODE_STANDALONE:
@@ -264,6 +274,109 @@ class MaxgramPlugin(BasePlugin):
     def _on_max_menu(self, context: Dict[str, Any]) -> None:
         self._show_chats()
 
+    def _on_settings_menu(self, context: Dict[str, Any]) -> None:
+        self._open_settings_dialog()
+
+    def _open_settings_dialog(self) -> None:
+        """Settings independent of the plugin settings screen."""
+
+        def show() -> None:
+            activity = self._activity()
+            if activity is None:
+                self._show_message(f"{BADGE} · Settings", "Open a chat list first, then try again.")
+                return
+            from ui.alert import AlertDialogBuilder
+
+            token, device = self._credentials()
+            mode = self._effective_mode()
+            builder = AlertDialogBuilder(activity)
+            builder.set_title(f"{BADGE} · Settings")
+            builder.set_message(
+                f"Mode: {mode}\n"
+                f"Token: {'set' if token else 'not set'}\n"
+                f"Device ID: {'set' if device else 'not set'}"
+            )
+            builder.set_items(
+                [
+                    "Set MAX token",
+                    "Set Device ID",
+                    f"Switch mode (now {mode})",
+                    "Test connection",
+                    "Restart MAX session",
+                ],
+                self._on_settings_item,
+            )
+            builder.set_negative_button("Close", lambda bld, which: bld.dismiss())
+            builder.show()
+
+        self._ui(show)
+
+    def _on_settings_item(self, builder, which: int) -> None:
+        builder.dismiss()
+        if which == 0:
+            self._prompt_setting("MAX token", "token")
+        elif which == 1:
+            self._prompt_setting("Device ID", "device_id")
+        elif which == 2:
+            self._switch_mode()
+        elif which == 3:
+            self._test_connection()
+        elif which == 4:
+            self._restart_embedded()
+
+    def _prompt_setting(self, title: str, key: str) -> None:
+        def show() -> None:
+            activity = self._activity()
+            if activity is None:
+                return
+            from android.widget import EditText
+            from ui.alert import AlertDialogBuilder
+
+            edit = EditText(activity)
+            edit.setHint(title)
+            current = self.get_setting(key, "")
+            if current:
+                edit.setText(str(current))
+
+            builder = AlertDialogBuilder(activity)
+            builder.set_title(f"{BADGE} · {title}")
+            builder.set_view(edit)
+
+            def save(bld, which: int) -> None:
+                value = str(edit.getText().toString()).strip()
+                bld.dismiss()
+                if not value:
+                    self._show_message(f"{BADGE} · {title}", "Value is empty; nothing changed.")
+                    return
+                self.set_setting(key, value)
+                if key in ("token", "device_id"):
+                    token, device = self._credentials()
+                    if token and device:
+                        self.set_setting("mode", MODE_STANDALONE)
+                self._show_message(f"{BADGE} · Saved", f"{title} saved. Restarting MAX session…")
+                self._restart_embedded()
+
+            builder.set_positive_button("Save", save)
+            builder.set_negative_button("Cancel", lambda bld, which: bld.dismiss())
+            builder.show()
+
+        self._ui(show)
+
+    def _switch_mode(self) -> None:
+        new_mode = MODE_DAEMON if self._mode() == MODE_STANDALONE else MODE_STANDALONE
+        self.set_setting("mode", new_mode)
+
+        def worker() -> None:
+            backend = getattr(self, "_embedded", None)
+            if backend is not None:
+                backend.stop()
+            self._embedded = None
+            if self._enabled() and self._effective_mode() == MODE_STANDALONE:
+                self._start_embedded()
+            self._show_message(f"{BADGE} · Mode", f"Mode set to {self._effective_mode()}.")
+
+        threading.Thread(target=worker, name="maxgram-mode", daemon=True).start()
+
     def _show_chats(self) -> None:
         def worker() -> None:
             try:
@@ -283,7 +396,19 @@ class MaxgramPlugin(BasePlugin):
 
             def render() -> None:
                 if not chats:
-                    self._show_message(f"{BADGE} · Chats", "No MAX chats.")
+                    activity = self._activity()
+                    if activity is None:
+                        return
+                    from ui.alert import AlertDialogBuilder
+
+                    empty = AlertDialogBuilder(activity)
+                    empty.set_title(f"{BADGE} · Chats")
+                    empty.set_message("No MAX chats yet. Check the token and Device ID in settings.")
+                    empty.set_neutral_button(
+                        "Settings", lambda bld, which: (bld.dismiss(), self._open_settings_dialog())
+                    )
+                    empty.set_negative_button("Close", lambda bld, which: bld.dismiss())
+                    empty.show()
                     return
                 activity = self._activity()
                 if activity is None:
@@ -295,6 +420,9 @@ class MaxgramPlugin(BasePlugin):
                 builder.set_items(
                     [self._chat_label(chat) for chat in chats],
                     lambda bld, which: self._choose_chat(bld, chats[which]),
+                )
+                builder.set_neutral_button(
+                    "Settings", lambda bld, which: (bld.dismiss(), self._open_settings_dialog())
                 )
                 builder.set_negative_button("Close", lambda bld, which: bld.dismiss())
                 builder.show()

@@ -158,8 +158,91 @@ def test_plugin_loads_with_sdk_stubs_and_builds_settings(monkeypatch):
 
     assert plugin.menu_items[0].text == "MAX"
     assert plugin.menu_items[0].menu_type == "drawer"
+    assert plugin.menu_items[1].text == "MAX settings"
     keys = {getattr(item, "key", None) for item in plugin.create_settings()}
     assert {"enabled", "mode", "token", "device_id", "daemon_url", "api_key"} <= keys
+
+    plugin.on_plugin_unload()
+
+
+def test_settings_are_reachable_from_the_drawer(monkeypatch):
+    _install_sdk_stubs(monkeypatch)
+
+    class Activity:
+        pass
+
+    class Fragment:
+        def getParentActivity(self):  # noqa: N802 - Java API
+            return Activity()
+
+    client_utils = types.ModuleType("client_utils")
+    client_utils.get_last_fragment = lambda: Fragment()
+    monkeypatch.setitem(sys.modules, "client_utils", client_utils)
+
+    android_utils = types.ModuleType("android_utils")
+    android_utils.run_on_ui_thread = lambda func, delay=0: func()
+    monkeypatch.setitem(sys.modules, "android_utils", android_utils)
+
+    class FakeBuilder:
+        instances = []
+
+        def __init__(self, activity):
+            self.activity = activity
+            self.items = []
+            self.shown = False
+            FakeBuilder.instances.append(self)
+
+        def set_title(self, title):
+            self.title = title
+            return self
+
+        def set_message(self, message):
+            self.message = message
+            return self
+
+        def set_items(self, items, listener=None):
+            self.items = list(items)
+            self.listener = listener
+            return self
+
+        def set_negative_button(self, text, listener=None):
+            self.negative = text
+            return self
+
+        def set_positive_button(self, text, listener=None):
+            self.positive = text
+            return self
+
+        def set_neutral_button(self, text, listener=None):
+            self.neutral = text
+            return self
+
+        def show(self):
+            self.shown = True
+            return self
+
+        def dismiss(self):
+            pass
+
+    alert = types.ModuleType("ui.alert")
+    alert.AlertDialogBuilder = FakeBuilder
+    sys.modules["ui"].alert = alert
+    monkeypatch.setitem(sys.modules, "ui.alert", alert)
+
+    module = _load_plugin()
+    plugin = module.MaxgramPlugin()
+    plugin.set_setting("enabled", False)
+    plugin.set_setting("token", "tok")
+    plugin.set_setting("device_id", "dev")
+    plugin.on_plugin_load()
+
+    assert [item.text for item in plugin.menu_items][:2] == ["MAX", "MAX settings"]
+
+    FakeBuilder.instances.clear()
+    plugin._open_settings_dialog()
+    assert FakeBuilder.instances
+    assert FakeBuilder.instances[-1].items[0] == "Set MAX token"
+    assert FakeBuilder.instances[-1].shown
 
     plugin.on_plugin_unload()
 
