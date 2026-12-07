@@ -38,3 +38,6 @@ local.properties
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Built plugin archives
+plugin/*.plugin
