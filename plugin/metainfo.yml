@@ -1,0 +1,9 @@
+id: maxgram
+name: MAXgram
+description: "MAX messenger chats with a MAX badge. Runs the pure-Python MAX engine inside the plugin by default, or talks to an optional maxgramd daemon."
+author: rimgro
+version: "0.2.0"
+icon: exteraPlugins/1
+app_version: ">=12.5.1"
+sdk_version: ">=1.4.5.3"
+requirements: "websockets>=15, httpx>=0.27, certifi"
