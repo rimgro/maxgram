@@ -47,7 +47,7 @@ Tracked as GitHub issues: calls, media, groups, replies/reactions, contacts/avat
 
 ## Status
 
-Scaffold. v1 build in progress.
+v1 base works in fake mode: daemon, CLI, thin plugin, tests. Real MAX login needs your own token. Standalone mode (engine embedded in the `.plugin`, no daemon) is the next step — issue #12.
 
 ## Layout
 
@@ -68,4 +68,55 @@ tests/              fake backend, fixtures, unit tests
 
 ## Run
 
-Setup and usage instructions are added here as soon as the v1 daemon and CLI land.
+Requires Python 3.10+.
+
+```bash
+git clone https://github.com/rimgro/maxgram
+cd maxgram
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[max,dev]"
+```
+
+### Fake demo (no MAX account)
+
+```bash
+maxgram daemon --fake --port 8787 &
+maxgram chats
+maxgram send 2 "hello from maxgram"
+maxgram watch          # Ctrl+C to stop
+```
+
+The daemon prints an API key on first start. The CLI reads it from
+`~/.config/maxgram/config.json` (mode `0600`); override with
+`MAXGRAM_URL` / `MAXGRAM_API_KEY`.
+
+### Real MAX account
+
+1. Open <https://web.max.ru> and log in.
+2. DevTools → **Application** → **Local Storage** → `https://web.max.ru`.
+3. `__oneme_auth` → field `token`; `__oneme_device_id` → device ID.
+4. `maxgram login` (paste both; writes the `0600` config).
+5. `maxgram daemon` and `maxgram chats`.
+
+The token is tied to the browser session: logging out of MAX in that browser
+invalidates it. Use a separate browser profile and just close the tab.
+
+### exteraGram plugin
+
+```bash
+./plugin/build.sh                 # produces plugin/maxgram.plugin
+```
+
+Install `plugin/maxgram.plugin` in exteraGram (Settings → Plugins → Install
+from file), then set the daemon URL and API key in the plugin settings. See
+`plugin/README.md`.
+
+### Verified / blocked
+
+- Verified: 30 offline tests, CLI ↔ fake daemon end-to-end, fresh-venv install,
+  plugin compiles and packages.
+- Blocked on a real account: MAX login and sending (needs your own
+  token/device ID; not committed or tested here).
+- Not yet: calls, media, groups, native dialog-list injection, and the
+  standalone (engine-inside-plugin) mode.
