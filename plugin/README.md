@@ -92,6 +92,24 @@ Incoming messages are collected from the embedded engine's event queue while
 the plugin is loaded. Native Telegram dialog-list injection is not implemented;
 the MAX chat list is a separate drawer view.
 
+## Virtual chats (beta)
+
+MAX chats can be injected into the **main Telegram chat list** as synthetic
+`TLRPC` dialogs. They exist only in memory and are never sent to Telegram.
+
+Enable: **MAX settings → Virtual chats: OFF → ON**. The first sync can take
+30–60 seconds while the MAX session connects.
+
+- Rows are prefixed `MAX ·`, show the unread count, and appear at the bottom of
+  the main list (folder 0).
+- Tapping a row opens the plugin's MAX chat view (history and send).
+- The synthetic dialog IDs start at `4_000_000_000_000`.
+- Turning the toggle off removes the rows and unhooks everything.
+
+This is beta: the hooks are version-specific. If a row misbehaves or the list
+looks wrong, turn the toggle off; it does not affect normal Telegram chats.
+A native `ChatActivity` with the Telegram input field is the next step.
+
 ## Notes
 
 - All MAX network I/O runs in one background thread with its own asyncio loop.

@@ -25,7 +25,7 @@ def test_build_archive_has_elyx_layout_and_vendored_engine():
         assert artifact.is_file()
         with zipfile.ZipFile(artifact) as archive:
             names = set(archive.namelist())
-            assert {"refmap.yml", "metainfo.yml", "main.py", "embedded_backend.py", "daemon_client.py"} <= names
+            assert {"refmap.yml", "metainfo.yml", "main.py", "embedded_backend.py", "daemon_client.py", "virtual_chats.py"} <= names
             assert "vendor/aiomaxuser/__init__.py" in names
             assert "vendor/aiomaxuser/client.py" in names
             assert "vendor/aiomaxuser/LICENSE" in names

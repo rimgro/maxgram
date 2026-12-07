@@ -28,7 +28,7 @@ python3 - <<'PY'
 import os
 import zipfile
 
-ROOT_FILES = ("refmap.yml", "metainfo.yml", "main.py", "embedded_backend.py", "daemon_client.py")
+ROOT_FILES = ("refmap.yml", "metainfo.yml", "main.py", "embedded_backend.py", "daemon_client.py", "virtual_chats.py")
 ROOT_DIRS = ("vendor",)
 
 

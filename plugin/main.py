@@ -16,7 +16,7 @@ __id__ = "maxgram"
 __name__ = "MAXgram"
 __description__ = "MAX messenger chats with a MAX badge, embedded engine or maxgramd daemon."
 __author__ = "rimgro"
-__version__ = "0.2.2"
+__version__ = "0.3.0"
 __icon__ = "exteraPlugins/1"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.5.3"
@@ -26,6 +26,7 @@ __category__ = ["chats", "integrations"]
 from base_plugin import BasePlugin, MenuItemData, MenuItemType  # noqa: E402
 from daemon_client import DEFAULT_URL, DaemonClient, DaemonError  # noqa: E402
 from embedded_backend import EmbeddedBackend, EmbeddedError  # noqa: E402
+from virtual_chats import VirtualChats  # noqa: E402
 from ui.settings import Divider, Header, Input, Selector, Switch, Text  # noqa: E402
 
 BADGE = "MAX"
@@ -46,6 +47,7 @@ class MaxgramPlugin(BasePlugin):
         self._event_cursor = 0
         self._watcher: Optional[threading.Thread] = None
         self._embedded: Optional[EmbeddedBackend] = None
+        self._virtual = VirtualChats(self, self._virtual_chat_loader)
         self._menu_item_id = self.add_menu_item(
             MenuItemData(
                 menu_type=MenuItemType.DRAWER_MENU,
@@ -68,6 +70,8 @@ class MaxgramPlugin(BasePlugin):
         )
         if self._enabled() and self._effective_mode() == MODE_STANDALONE:
             self._start_embedded()
+        if self._enabled() and self.get_setting("virtual_chats", False):
+            self._virtual.install()
         self._start_watcher()
         self.logger.info("MAXgram loaded (%s mode)", self._effective_mode())
 
@@ -82,6 +86,9 @@ class MaxgramPlugin(BasePlugin):
         if embedded is not None:
             embedded.stop(timeout=5)
             self._embedded = None
+        virtual = getattr(self, "_virtual", None)
+        if virtual is not None:
+            virtual.uninstall()
         self.logger.info("MAXgram unloaded")
 
     # -------------------------------------------------------------- settings
@@ -94,6 +101,13 @@ class MaxgramPlugin(BasePlugin):
                 default=True,
                 subtext="Start the MAX session and watch for messages while loaded.",
                 icon="msg_settings",
+            ),
+            Switch(
+                key="virtual_chats",
+                text="Virtual chats (beta)",
+                default=False,
+                subtext="Show MAX chats as rows in the main Telegram chat list.",
+                icon="msg_list",
             ),
             Selector(
                 key="mode",
@@ -303,6 +317,7 @@ class MaxgramPlugin(BasePlugin):
                     f"Switch mode (now {mode})",
                     "Test connection",
                     "Restart MAX session",
+                    f"Virtual chats: {'ON' if self.get_setting('virtual_chats', False) else 'OFF'} (beta)",
                 ],
                 self._on_settings_item,
             )
@@ -323,6 +338,8 @@ class MaxgramPlugin(BasePlugin):
             self._test_connection()
         elif which == 4:
             self._restart_embedded()
+        elif which == 5:
+            self._toggle_virtual_chats()
 
     def _prompt_setting(self, title: str, key: str) -> None:
         def show() -> None:
@@ -376,6 +393,49 @@ class MaxgramPlugin(BasePlugin):
             self._show_message(f"{BADGE} · Mode", f"Mode set to {self._effective_mode()}.")
 
         threading.Thread(target=worker, name="maxgram-mode", daemon=True).start()
+
+    # ----------------------------------------------------------- virtual chats
+    def _toggle_virtual_chats(self) -> None:
+        enabled = not bool(self.get_setting("virtual_chats", False))
+        self.set_setting("virtual_chats", enabled)
+        virtual = getattr(self, "_virtual", None)
+        if virtual is None:
+            self._virtual = VirtualChats(self, self._virtual_chat_loader)
+            virtual = self._virtual
+        if enabled:
+            virtual.install()
+            if getattr(virtual, "_installed", False):
+                self._show_message(
+                    f"{BADGE} · Virtual chats",
+                    "Enabled. MAX chats will appear in the main Telegram chat list.",
+                )
+            else:
+                self._show_message(
+                    f"{BADGE} · Virtual chats",
+                    "Could not install the hooks. Check the plugin log.",
+                )
+        else:
+            virtual.uninstall()
+            self._show_message(f"{BADGE} · Virtual chats", "Disabled.")
+
+    def _virtual_chat_loader(self) -> List[Dict[str, Any]]:
+        try:
+            if not self._enabled():
+                return []
+            if self._effective_mode() == MODE_STANDALONE:
+                backend = self._start_embedded()
+                if not backend.wait_ready(20):
+                    return []
+                if backend.status().get("error"):
+                    return []
+                return backend.chats()
+            return self._client().chats()
+        except Exception:
+            self.logger.exception("MAX virtual chats: load chats")
+            return []
+
+    def _open_virtual_chat(self, chat: Dict[str, Any]) -> None:
+        self._open_chat(chat)
 
     def _show_chats(self) -> None:
         def worker() -> None:
