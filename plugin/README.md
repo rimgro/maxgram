@@ -40,6 +40,28 @@ Copy the archive to the phone and install it in exteraGram
 Standalone is selected when a token and device ID are present. Without them the
 plugin falls back to daemon mode, so an existing daemon setup keeps working.
 
+## AyuGram (Android)
+
+Use the **full** AyuGram build — the **lite** build has no plugin support.
+Recent full builds are based on exteraGram 13.x, so Elyx is supported. If the
+plugin refuses to load, update the bundled Python SDK first.
+
+1. Install `vanilla-AyuGram-full-*.apk` (not `lite`).
+2. In AyuGram: **Settings → exteraGram Preferences → Plugins**, then update
+   **Python SDK** if the entry is present.
+3. Transfer `plugin/maxgram.elyx` to the phone (use the `.elyx` file; the
+   `.plugin` file is the same archive).
+4. Open it with AyuGram, or use **Plugins → Install from file**.
+5. Enable **MAXgram** and open its settings: mode **Standalone**, paste the MAX
+   token and device ID, then **Test connection**.
+6. The first load asks the PIP controller to install `websockets`, `httpx`, and
+   `certifi`; keep the phone online.
+7. Open the drawer menu → **MAX**.
+
+If the installer only offers `.plugin` files, rename `maxgram.elyx` to
+`maxgram.plugin`; the archive layout is identical. On very old AyuGram builds
+without Elyx, use exteraGram or the daemon fallback with a single-file plugin.
+
 ## Token / device ID from web.max.ru
 
 1. Open <https://web.max.ru>, log in, and keep the tab open.

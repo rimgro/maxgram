@@ -112,6 +112,11 @@ Install `plugin/maxgram.plugin` (or `maxgram.elyx`) in exteraGram
 The drawer gets a **MAX** entry: chat list with unread counts and previews,
 chat history, refresh, and text sending. See `plugin/README.md`.
 
+**AyuGram:** only the **full** build has plugin support (lite does not). Recent
+full builds are based on exteraGram 13.x + Elyx; install `maxgram.elyx` via
+Settings → exteraGram Preferences → Plugins, and update the Python SDK if
+prompted. Details in `plugin/README.md`.
+
 ## Verified / blocked
 
 **Verified offline (55 tests, no network, no token):**
