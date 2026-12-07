@@ -39,5 +39,7 @@ local.properties
 .DS_Store
 Thumbs.db
 
-# Built plugin archives
+# Built plugin artifacts and the vendored tree copied in at build time
 plugin/*.plugin
+plugin/*.elyx
+plugin/vendor/

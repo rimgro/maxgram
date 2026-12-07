@@ -27,4 +27,12 @@ Calls will run in the daemon (desktop/VPS), never inside the Android plugin: `ai
 
 ## Architecture consequence
 
-Because `lz4`/`msgpack` are native, the engine runs in a daemon (`maxgramd`), not in the exteraGram plugin. The plugin is a thin HTTP/WebSocket client. This also keeps the MAX session alive when the Android app is backgrounded.
+The native-dependency objection was removed by vendoring: pure-Python
+`msgpack` and a pure-Python LZ4 decoder, with outgoing frames left
+uncompressed. The engine now runs **inside the exteraGram plugin by default**
+(one background thread with its own asyncio loop). The daemon remains as an
+optional fallback for desktop/CLI use and for anything that needs a long-lived
+session outside the Android app.
+
+`aiomaxuser` is imported lazily and only inside the embedded backend, so the
+plugin UI and daemon client do not depend on it at import time.

@@ -1,32 +1,55 @@
 # MAXgram exteraGram plugin
 
-Thin client for the **maxgramd** daemon. It renders MAX chats in its own
-MAX-badged dialogs and sends/receives text over HTTP; it does not speak the
-MAX protocol itself.
+Elyx plugin for **MAX** chats. The default **standalone** mode runs the
+vendored pure-Python MAX engine inside the plugin — no PC, no Termux, no
+daemon. **Daemon** mode talks to an optional `maxgramd` over HTTP/WS.
 
 ## Requirements
 
-1. A running `maxgramd` reachable from the phone (same device via Termux,
-   LAN, or a VPS).
-2. The daemon URL and API key (printed by `maxgram login`, or in
-   `~/.config/maxgram/config.json`).
-3. exteraGram `12.5.1+` with plugin SDK `1.4.4.3+`.
+- exteraGram `12.5.1+` with Elyx support (SDK `1.4.5.3+`), Python 3.11.
+- Standalone: a MAX web **token** and **device ID**.
+- Daemon: a running `maxgramd` and its API key.
+- No native wheels: the engine, MessagePack, and LZ4 are pure Python.
 
-## Install
+## Build
 
 ```bash
 # from the repo root
-plugin/build.sh            # produces plugin/maxgram.plugin
+./plugin/build.sh
 ```
 
-Copy `maxgram.plugin` to the phone and install it in exteraGram
-(Settings → Plugins → Install from file). Then open the plugin settings and set:
+This copies the repository `vendor/` tree into the artifact (it is not
+committed under `plugin/`) and produces:
 
-- **Daemon URL** — e.g. `http://127.0.0.1:8787` (Termux on the same phone),
-  `http://192.168.1.10:8787` (LAN), or an HTTPS reverse-proxy URL.
-- **API key** — the daemon key.
+- `plugin/maxgram.plugin` — installable ZIP-compatible archive
+- `plugin/maxgram.elyx` — the same archive with the canonical Elyx extension
 
-Use **Test connection** to check `/health`.
+Archive root contains `refmap.yml`, `metainfo.yml`, `main.py`,
+`embedded_backend.py`, `daemon_client.py`, and `vendor/`.
+
+## Install
+
+Copy the archive to the phone and install it in exteraGram
+(Settings → Plugins → Install from file). Then open the plugin settings:
+
+- **Mode** — `Standalone` (default) or `Daemon`.
+- **MAX token** / **Device ID** — standalone only.
+- **Daemon URL** / **Daemon API key** — daemon only.
+- **Test connection** / **Restart MAX session**.
+
+Standalone is selected when a token and device ID are present. Without them the
+plugin falls back to daemon mode, so an existing daemon setup keeps working.
+
+## Token / device ID from web.max.ru
+
+1. Open <https://web.max.ru>, log in, and keep the tab open.
+2. DevTools → **Application** → **Local Storage** → `https://web.max.ru`.
+3. Find `__oneme_auth`; its JSON value has a `token` field. Copy the token.
+4. Find `__oneme_device_id`; copy the value.
+5. Paste both into the plugin settings.
+
+Logging out of that MAX browser session invalidates the token. Use a separate
+browser profile and close the tab instead of logging out.
 
 ## Use
 
@@ -34,15 +57,21 @@ The drawer menu gets a **MAX** entry:
 
 - chat list with unread counts and last-message previews
 - open a chat to see history and incoming messages
+- refresh to merge new/edited/deleted events
 - send text
 - every MAX view is prefixed with the `MAX` badge
 
-Native Telegram dialog-list injection is not part of v1; this is tracked as
-later work.
+Incoming messages are collected from the embedded engine's event queue while
+the plugin is loaded. Native Telegram dialog-list injection is not implemented;
+the MAX chat list is a separate drawer view.
 
 ## Notes
 
-- The plugin uses only the Python stdlib (`urllib.request`, `threading`) plus
-  the exteraGram SDK. `aiomaxuser` stays in the daemon.
-- If the daemon is remote, terminate TLS in a reverse proxy (Caddy/nginx);
-  the daemon itself speaks plain HTTP on loopback by default.
+- All MAX network I/O runs in one background thread with its own asyncio loop.
+  UI callbacks never perform network calls directly.
+- The embedded session stops in `on_plugin_unload`; reloading the plugin
+  recreates it.
+- If the daemon is remote, terminate TLS in a reverse proxy (Caddy/nginx); the
+  daemon itself speaks plain HTTP on loopback by default.
+- Settings storage is plugin storage, not a secure vault. Do not share plugin
+  backups that contain the MAX token.
