@@ -2,6 +2,8 @@
 
 Bridge **MAX** (max.ru, VK) into **exteraGram** / **AyuGram**: MAX chats inside the Telegram client, marked with a MAX badge, two-way text messaging, and — later — calls.
 
+**Download:** [latest release](https://github.com/rimgro/maxgram/releases/latest) — `maxgram.elyx` for exteraGram/AyuGram.
+
 ## Default: standalone, no daemon
 
 The exteraGram plugin runs the **pure-Python** MAX engine itself. There is no
