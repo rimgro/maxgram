@@ -3,21 +3,14 @@
 from __future__ import annotations
 
 import os
-import sys
-from pathlib import Path
 
 import pytest
 
-VENDOR = Path(__file__).resolve().parents[1] / "vendor"
-if str(VENDOR) in sys.path:
-    sys.path.remove(str(VENDOR))
-sys.path.insert(0, str(VENDOR))
-
-from aiomaxuser.transport import protocol  # noqa: E402
+from vendor.aiomaxuser.transport import protocol
 
 
 def test_engine_imports_without_native_extensions() -> None:
-    from aiomaxuser import Client, Config  # noqa: F401
+    from vendor.aiomaxuser import Client, Config  # noqa: F401
 
     assert protocol.PROTOCOL_VERSION == 10
 

@@ -4,8 +4,8 @@ import struct
 from dataclasses import dataclass
 from typing import Any
 
-import maxgram_lz4
-import msgpack
+from ... import maxgram_lz4
+from ... import msgpack
 
 PROTOCOL_VERSION = 10
 HEADER_SIZE = 10

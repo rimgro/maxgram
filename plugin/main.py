@@ -9,35 +9,19 @@ Elyx entry module. SDK: exteraGram plugins, Python 3.11.
 
 from __future__ import annotations
 
-import sys
 import threading
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 __id__ = "maxgram"
 __name__ = "MAXgram"
 __description__ = "MAX messenger chats with a MAX badge, embedded engine or maxgramd daemon."
 __author__ = "rimgro"
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 __icon__ = "exteraPlugins/1"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.5.3"
 __category__ = ["chats", "integrations"]
 
-
-def _bootstrap_vendor() -> Optional[str]:
-    """Make the bundled engine importable before local modules load."""
-    here = Path(__file__).resolve().parent
-    for candidate in (here / "vendor", here.parent / "vendor"):
-        if candidate.is_dir():
-            path = str(candidate)
-            if path not in sys.path:
-                sys.path.insert(0, path)
-            return path
-    return None
-
-
-VENDOR_DIR = _bootstrap_vendor()
 
 from base_plugin import BasePlugin, MenuItemData, MenuItemType  # noqa: E402
 from daemon_client import DEFAULT_URL, DaemonClient, DaemonError  # noqa: E402

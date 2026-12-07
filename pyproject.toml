@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maxgram"
-version = "0.2.0"
+version = "0.2.1"
 description = "MAX messenger bridge for exteraGram/AyuGram: maxgramd daemon, CLI, and thin plugin"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -37,7 +37,10 @@ dev = ["pytest>=8"]
 maxgram = "maxgram.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["maxgram*"]
+include = ["maxgram*", "vendor*"]
+
+[tool.setuptools.package-data]
+vendor = ["README.md", "aiomaxuser/LICENSE", "aiomaxuser/py.typed", "msgpack/COPYING"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

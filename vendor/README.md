@@ -5,10 +5,12 @@ exteraGram plugin (no native wheels on Android).
 
 Consumers:
 
-- `maxgram` (daemon/CLI) appends this directory to `sys.path` on import; the
-  real backend imports `aiomaxuser` with this directory temporarily first.
+- `maxgram` (daemon/CLI) imports the engine as `vendor.aiomaxuser`, so no
+  `sys.path` manipulation is needed.
 - `plugin/build.sh` copies this whole tree into the Elyx archive under
-  `vendor/`; it is not stored a second time in git.
+  `vendor/`; it is not stored a second time in git. The plugin imports
+  `vendor.aiomaxuser` as a normal local package (the Elyx entry module has no
+  `__file__`).
 
 
 | Path | Origin | License |
@@ -22,9 +24,10 @@ Consumers:
 1. `api/media.py` — the PyPI release uses Python 3.12 nested-quote f-string
    syntax, which fails on the plugin runtime (3.11). Rewritten with string
    concatenation.
-2. `transport/protocol.py` — imports `maxgram_lz4` instead of the native
-   `lz4.block`, and never compresses outgoing frames (`flags = 0`). Incoming
-   compressed frames are decoded by the pure Python decoder.
+2. `transport/protocol.py` — imports `maxgram_lz4` and `msgpack` from the
+   `vendor` package (`from ... import ...`) instead of the native `lz4.block`,
+   and never compresses outgoing frames (`flags = 0`). Incoming compressed
+   frames are decoded by the pure Python decoder.
 
 No other behavior is changed.
 

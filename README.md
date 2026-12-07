@@ -59,9 +59,8 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-`maxgram` adds the repository `vendor/` directory to `sys.path` for a checkout
-or editable install. The daemon therefore works without
-`pip install aiomaxuser`.
+The engine is imported as the local `vendor.aiomaxuser` package, so the daemon
+and plugin work without `pip install aiomaxuser` and without `sys.path` tricks.
 
 ### Fake demo (no MAX account)
 

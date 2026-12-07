@@ -74,11 +74,11 @@ def test_elyx_refmap_and_metadata():
 
 def test_engine_is_imported_lazily_and_only_inside_the_embedded_backend():
     main_tree = ast.parse(PLUGIN_PATH.read_text(encoding="utf-8"))
-    assert not _has_import(main_tree, "aiomaxuser")
+    assert not _has_import(main_tree, "vendor")
 
     embedded_tree = ast.parse((PLUGIN_DIR / "embedded_backend.py").read_text(encoding="utf-8"))
-    assert not _has_import(embedded_tree, "aiomaxuser", top_level_only=True)
-    assert _has_import(embedded_tree, "aiomaxuser")
+    assert not _has_import(embedded_tree, "vendor", top_level_only=True)
+    assert _has_import(embedded_tree, "vendor")
 
 
 def _has_import(tree: ast.AST, module: str, top_level_only: bool = False) -> bool:

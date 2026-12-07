@@ -17,10 +17,8 @@ from __future__ import annotations
 
 import asyncio
 import queue
-import sys
 import threading
 from concurrent.futures import TimeoutError as FutureTimeout
-from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 ClientFactory = Callable[[str, str], Any]
@@ -30,25 +28,10 @@ class EmbeddedError(RuntimeError):
     """The embedded engine is stopped, failed, or rejected a request."""
 
 
-def ensure_vendor_on_path() -> Optional[str]:
-    """Put the bundled pure-Python engine on ``sys.path``.
-
-    Supports both the repo checkout (``plugin/../vendor``) and the built Elyx
-    archive (``plugin/vendor``). Returns the path that was found, if any.
-    """
-    here = Path(__file__).resolve().parent
-    for candidate in (here / "vendor", here.parent / "vendor"):
-        if candidate.is_dir():
-            path = str(candidate)
-            if path not in sys.path:
-                sys.path.insert(0, path)
-            return path
-    return None
-
-
 def default_client_factory(token: str, device_id: str) -> Any:
-    ensure_vendor_on_path()
-    from aiomaxuser import Client, Config as MaxConfig
+    # ``vendor`` is a local package inside the Elyx plugin; no runtime path
+    # bootstrap is needed (the Elyx entry module has no file path).
+    from vendor.aiomaxuser import Client, Config as MaxConfig
 
     return Client(MaxConfig(token=token, device_id=device_id))
 

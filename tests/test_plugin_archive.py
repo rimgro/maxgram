@@ -29,6 +29,7 @@ def test_build_archive_has_elyx_layout_and_vendored_engine():
             assert "vendor/aiomaxuser/__init__.py" in names
             assert "vendor/aiomaxuser/client.py" in names
             assert "vendor/aiomaxuser/LICENSE" in names
+            assert "vendor/__init__.py" in names
             assert "vendor/msgpack/__init__.py" in names
             assert "vendor/msgpack/COPYING" in names
             assert "vendor/maxgram_lz4.py" in names
@@ -58,11 +59,11 @@ def test_extracted_archive_is_self_contained(tmp_path):
     script = (
         "import sys\n"
         f"sys.path.insert(0, {str(target)!r})\n"
-        "import embedded_backend\n"
-        "path = embedded_backend.ensure_vendor_on_path()\n"
-        f"assert path == {str(target / 'vendor')!r}, path\n"
-        "from aiomaxuser.transport import protocol\n"
+        "from vendor.aiomaxuser.transport import protocol\n"
         "assert protocol.PROTOCOL_VERSION == 10\n"
+        "import embedded_backend\n"
+        "client = embedded_backend.default_client_factory('token', 'device')\n"
+        "assert client is not None\n"
         "print('ok')\n"
     )
     proc = subprocess.run(
