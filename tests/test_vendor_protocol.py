@@ -9,8 +9,9 @@ from pathlib import Path
 import pytest
 
 VENDOR = Path(__file__).resolve().parents[1] / "vendor"
-if str(VENDOR) not in sys.path:
-    sys.path.insert(0, str(VENDOR))
+if str(VENDOR) in sys.path:
+    sys.path.remove(str(VENDOR))
+sys.path.insert(0, str(VENDOR))
 
 from aiomaxuser.transport import protocol  # noqa: E402
 

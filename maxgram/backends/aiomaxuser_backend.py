@@ -1,15 +1,42 @@
-"""MAX engine adapter built on ``aiomaxuser``.
+"""MAX engine adapter built on the vendored ``aiomaxuser`` engine.
 
-``aiomaxuser`` is imported lazily so the daemon, CLI, tests, and the fake
-backend all work on machines where the engine (or its native deps) is not
-installed. Only the real backend needs ``pip install maxgram[max]``.
+Importing ``maxgram`` appends the repository ``vendor/`` directory to
+``sys.path``, so the pure-Python engine is available from a checkout or an
+editable install without a separate package. The import stays lazy so the
+daemon, CLI, tests, and the fake backend keep working without it.
 """
 
 from __future__ import annotations
 
+import sys
 from typing import Any, Dict, List, Optional
 
+from .. import VENDOR_PATH
 from .base import Backend, BackendNotConnected, Chat, Message
+
+
+def import_engine():
+    """Import the bundled engine, preferring ``vendor/`` over a site package.
+
+    ``maxgram`` appends ``vendor/`` to ``sys.path`` so normal user packages keep
+    priority. The engine itself is different: a stale PyPI copy may use newer
+    syntax or native modules, so it is imported with ``vendor/`` temporarily
+    first. The original path order is restored afterwards.
+    """
+    if VENDOR_PATH:
+        original = list(sys.path)
+        try:
+            if VENDOR_PATH in sys.path:
+                sys.path.remove(VENDOR_PATH)
+            sys.path.insert(0, VENDOR_PATH)
+            from aiomaxuser import Client, Config as MaxConfig
+
+            return Client, MaxConfig
+        finally:
+            sys.path[:] = original
+    from aiomaxuser import Client, Config as MaxConfig
+
+    return Client, MaxConfig
 
 
 class AIMaxUserBackend(Backend):
@@ -28,10 +55,11 @@ class AIMaxUserBackend(Backend):
             raise BackendNotConnected("MAX token/device_id are missing; run `maxgram login`")
 
         try:
-            from aiomaxuser import Client, Config as MaxConfig
+            Client, MaxConfig = import_engine()
         except ImportError as error:  # pragma: no cover - depends on environment
             raise BackendNotConnected(
-                "aiomaxuser is not installed; run `pip install maxgram[max]`"
+                "aiomaxuser is unavailable; run maxgram from a checkout/editable "
+                "install so the bundled vendor/ engine is on sys.path"
             ) from error
 
         client = Client(MaxConfig(token=self._token, device_id=self._device_id, chats_count=self._chats_count))

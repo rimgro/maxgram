@@ -3,6 +3,14 @@
 Pure-Python MAX engine, so it can run both in the daemon and inside the
 exteraGram plugin (no native wheels on Android).
 
+Consumers:
+
+- `maxgram` (daemon/CLI) appends this directory to `sys.path` on import; the
+  real backend imports `aiomaxuser` with this directory temporarily first.
+- `plugin/build.sh` copies this whole tree into the Elyx archive under
+  `vendor/`; it is not stored a second time in git.
+
+
 | Path | Origin | License |
 |---|---|---|
 | `aiomaxuser/` | [`mochensky/aiomaxuser`](https://github.com/mochensky/aiomaxuser) `1.0.0` | MIT (`aiomaxuser/LICENSE`) |
