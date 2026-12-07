@@ -16,6 +16,8 @@ from typing import Any, Callable, Dict, List, Optional
 
 VIRTUAL_ID_BASE = 4_000_000_000_000
 BADGE = "MAX"
+FILTER_ID = 424242
+FILTER_NAME = "MAX"
 
 
 class VirtualChats:
@@ -27,6 +29,7 @@ class VirtualChats:
         self._users: Dict[int, Any] = {}
         self._dialogs: Dict[int, Any] = {}
         self._messages: Dict[int, Any] = {}
+        self._filter: Any = None
         self._unhooks: List[Any] = []
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -78,10 +81,19 @@ class VirtualChats:
                 except Exception:
                     manager.logger.exception("MAX virtual chats: click hook")
 
+        class GetFiltersHook(MethodHook):
+            def after_hooked_method(self, param):
+                try:
+                    manager._ensure_filter(param.thisObject)
+                    manager._apply_filter()
+                except Exception:
+                    manager.logger.exception("MAX virtual chats: getDialogFilters hook")
+
         try:
             controllers = find_class("org.telegram.messenger.MessagesController")
             self._unhooks += self.plugin.hook_all_methods(controllers, "getDialogs", GetDialogsHook()) or []
             self._unhooks += self.plugin.hook_all_methods(controllers, "getUser", GetUserHook()) or []
+            self._unhooks += self.plugin.hook_all_methods(controllers, "getDialogFilters", GetFiltersHook()) or []
 
             dialogs = find_class("org.telegram.ui.DialogsActivity")
             self._unhooks += self.plugin.hook_all_methods(dialogs, "onItemClick", ClickHook()) or []
@@ -196,12 +208,19 @@ class VirtualChats:
             except Exception:
                 self.logger.exception("MAX virtual chats: put fake %s", fake_id)
 
+        try:
+            self._ensure_filter(controller)
+            self._apply_filter()
+        except Exception:
+            self.logger.exception("MAX virtual chats: folder")
+
         self._refresh()
 
     def _make_user(self, TLRPC: Any, fake_id: int, chat: Dict[str, Any]) -> Any:
         user = TLRPC.TL_user()
+        title = str(chat.get("title") or f"MAX chat {fake_id - VIRTUAL_ID_BASE + 1}").strip()
         user.id = fake_id
-        user.first_name = f"{BADGE} · {chat.get('title') or 'MAX chat'}"
+        user.first_name = title
         user.last_name = ""
         user.username = None
         user.phone = None
@@ -274,6 +293,94 @@ class VirtualChats:
 
         return ArrayList()
 
+    @staticmethod
+    def _long_sparse() -> Any:
+        from java import jclass
+
+        return jclass("org.telegram.messenger.support.LongSparseIntArray")()
+
+    def _ensure_filter(self, controller: Any = None) -> Any:
+        if controller is None:
+            from org.telegram.messenger import MessagesController, UserConfig
+
+            controller = MessagesController.getInstance(UserConfig.selectedAccount)
+        filters = controller.dialogFilters
+        for i in range(filters.size()):
+            try:
+                if int(filters.get(i).id) == FILTER_ID:
+                    self._filter = filters.get(i)
+                    return self._filter
+            except Exception:
+                pass
+        try:
+            from java import jclass
+
+            filter_class = jclass("org.telegram.messenger.MessagesController$DialogFilter")
+            dialog_filter = filter_class()
+        except Exception:
+            self.logger.exception("MAX virtual chats: create folder")
+            return None
+
+        dialog_filter.id = FILTER_ID
+        dialog_filter.name = FILTER_NAME
+        dialog_filter.flags = 0
+        dialog_filter.order = 1
+        for name, value in (("title_noanimate", True), ("emoticon", "🟣")):
+            try:
+                setattr(dialog_filter, name, value)
+            except Exception:
+                pass
+        dialog_filter.alwaysShow = self._java_list()
+        dialog_filter.neverShow = self._java_list()
+        dialog_filter.pinnedDialogs = self._long_sparse()
+        dialog_filter.dialogs = self._java_list()
+        dialog_filter.dialogsForward = self._java_list()
+
+        try:
+            if filters.size() > 0:
+                filters.add(1, dialog_filter)
+            else:
+                filters.add(dialog_filter)
+        except Exception:
+            try:
+                filters.add(dialog_filter)
+            except Exception:
+                self.logger.exception("MAX virtual chats: add folder")
+                return None
+        self._filter = dialog_filter
+        return dialog_filter
+
+    def _apply_filter(self) -> None:
+        dialog_filter = self._filter
+        if dialog_filter is None:
+            return
+        with self._lock:
+            dialogs = list(self._dialogs.values())
+            ids = list(self._dialogs)
+        try:
+            dialog_filter.name = FILTER_NAME
+            dialog_filter.dialogs.clear()
+            for dialog in dialogs:
+                dialog_filter.dialogs.add(dialog)
+            dialog_filter.alwaysShow.clear()
+            from java import jclass
+
+            long_type = jclass("java.lang.Long")
+            for fake_id in ids:
+                dialog_filter.alwaysShow.add(long_type.valueOf(int(fake_id)))
+        except Exception:
+            self.logger.exception("MAX virtual chats: apply folder")
+
+    def _remove_filter(self, controller: Any) -> None:
+        try:
+            filters = controller.dialogFilters
+            for i in range(filters.size() - 1, -1, -1):
+                if int(filters.get(i).id) == FILTER_ID:
+                    filters.remove(i)
+        except Exception:
+            pass
+        self._filter = None
+
     # ------------------------------------------------------------------- hooks
     def _append_dialogs(self, result: Any) -> None:
         with self._lock:
@@ -284,9 +391,9 @@ class VirtualChats:
                 existing.add(int(result.get(i).id))
             except Exception:
                 pass
-        for fake_id, dialog in dialogs:
+        for fake_id, dialog in reversed(dialogs):
             if fake_id not in existing:
-                result.add(dialog)
+                result.add(0, dialog)
 
     def _intercept_click(self, param: Any) -> bool:
         args = param.args
@@ -337,6 +444,7 @@ class VirtualChats:
                 controller.dialogMessage.remove(fake_id)
             except Exception:
                 pass
+        self._remove_filter(controller)
         self._remove_stale_from_list(controller, ids)
 
     def _refresh(self) -> None:
@@ -345,6 +453,14 @@ class VirtualChats:
             from org.telegram.messenger import NotificationCenter, UserConfig
 
             center = NotificationCenter.getInstance(UserConfig.selectedAccount)
-            run_on_ui_thread(lambda: center.postNotificationName(NotificationCenter.dialogsNeedReload, True))
+
+            def post() -> None:
+                try:
+                    center.postNotificationName(NotificationCenter.dialogFiltersUpdated)
+                except Exception:
+                    pass
+                center.postNotificationName(NotificationCenter.dialogsNeedReload, True)
+
+            run_on_ui_thread(post)
         except Exception:
             self.logger.exception("MAX virtual chats: refresh")

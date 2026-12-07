@@ -100,11 +100,12 @@ MAX chats can be injected into the **main Telegram chat list** as synthetic
 Enable: **MAX settings → Virtual chats: OFF → ON**. The first sync can take
 30–60 seconds while the MAX session connects.
 
-- Rows are prefixed `MAX ·`, show the unread count, and appear at the bottom of
-  the main list (folder 0).
+- Rows use the real MAX chat titles, show the unread count, and are inserted at
+  the top of the main list (folder 0), so no scrolling is needed.
+- A **MAX** folder tab is created with the same chats (local, memory-only).
 - Tapping a row opens the plugin's MAX chat view (history and send).
 - The synthetic dialog IDs start at `4_000_000_000_000`.
-- Turning the toggle off removes the rows and unhooks everything.
+- Turning the toggle off removes the rows, the folder, and unhooks everything.
 
 This is beta: the hooks are version-specific. If a row misbehaves or the list
 looks wrong, turn the toggle off; it does not affect normal Telegram chats.
